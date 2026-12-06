@@ -128,6 +128,7 @@ public class SecurityConfiguration {
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/contact")).permitAll()
                     // Public images
                     .requestMatchers(mvc.pattern(HttpMethod.GET, "/api/books/*/cover")).permitAll()
+                    .requestMatchers(mvc.pattern(HttpMethod.GET, "/api/book-packs/*/cover")).permitAll()
                     .requestMatchers(mvc.pattern(HttpMethod.GET, "/api/authors/*/picture")).permitAll()
                     .requestMatchers(mvc.pattern(HttpMethod.GET, "/api/tags/*/image")).permitAll()
                     // Shipping provider webhooks (validated by security token in payload)
