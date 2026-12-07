@@ -80,7 +80,8 @@ public class SearchLogService {
         return false;
     }
 
-    private static String normalize(String term) {
+    /** Canonical form of a search term: lower case, single spaces, trimmed. Shared key of all search tables. */
+    public static String normalize(String term) {
         return term.toLowerCase().replaceAll("\\s+", " ").trim();
     }
 

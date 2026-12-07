@@ -105,12 +105,15 @@ public class OrderResource {
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
-    public ResponseEntity<OrderDTO> createOrder(@Valid @RequestBody OrderDTO orderDTO) throws URISyntaxException {
+    public ResponseEntity<OrderDTO> createOrder(
+        @Valid @RequestBody OrderDTO orderDTO,
+        @RequestHeader(value = "X-Visitor-Id", required = false) String visitorId
+    ) throws URISyntaxException {
         LOG.debug("REST request to create Order : {}", orderDTO);
         if (orderDTO.getId() != null) {
             throw new BadRequestAlertException("A new order cannot already have an ID", ENTITY_NAME, "idexists");
         }
-        orderDTO = orderService.create(orderDTO);
+        orderDTO = orderService.create(orderDTO, visitorId);
         return ResponseEntity.created(new URI("/api/orders/" + orderDTO.getId()))
             .headers(HeaderUtil.createEntityCreationAlert(applicationName, true, ENTITY_NAME, orderDTO.getId().toString()))
             .body(orderDTO);

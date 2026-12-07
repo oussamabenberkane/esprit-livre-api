@@ -15,6 +15,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class BookSpecifications {
@@ -87,41 +88,58 @@ public class BookSpecifications {
      * @return the specification
      */
     public static Specification<Book> searchByText(String searchTerm) {
-        return (root, query, builder) -> {
-            if (searchTerm == null || searchTerm.trim().isEmpty()) {
-                return builder.conjunction();
-            }
+        return searchByText(searchTerm, Optional.empty());
+    }
 
-            // Normalize search term to remove accents for consistent matching, then drop any
-            // trailing book-format descriptors (e.g. "-broché") that are not stored on the entity.
-            String normalizedSearch = TextNormalizationUtils.stripBookFormatKeywords(
-                TextNormalizationUtils.normalizeForSearch(searchTerm)
-            );
-            if (normalizedSearch.isEmpty()) {
+    /**
+     * Text search that also matches an admin-defined synonym target: a book matches when it
+     * matches the typed term OR the synonym target (e.g. "agata christi" → "agatha christie").
+     *
+     * @param searchTerm    the term typed by the visitor
+     * @param synonymTarget the synonym target for this term, if any
+     * @return the specification
+     */
+    public static Specification<Book> searchByText(String searchTerm, Optional<String> synonymTarget) {
+        return (root, query, builder) -> {
+            String termPattern = toSearchPattern(searchTerm);
+            String targetPattern = synonymTarget.map(BookSpecifications::toSearchPattern).orElse(null);
+            if (termPattern == null && targetPattern == null) {
                 return builder.conjunction();
             }
-            String searchPattern = "%" + normalizedSearch + "%";
             query.distinct(true);
 
-            // Helper to create unaccent(lower(field)) expression
-            // Search in title with accent-insensitive matching
+            // unaccent(lower(field)) expressions: accent-insensitive matching
             Expression<String> titleUnaccent = builder.function("unaccent", String.class, builder.lower(root.get("title")));
-            Predicate titleMatch = builder.like(titleUnaccent, searchPattern);
-
-            // Search in author name with accent-insensitive matching
             Join<Book, Author> authorJoin = root.join("author", JoinType.LEFT);
             Expression<String> authorUnaccent = builder.function("unaccent", String.class, builder.lower(authorJoin.get("name")));
-            Predicate authorMatch = builder.like(authorUnaccent, searchPattern);
-
-            // Search in tag names (both English and French) with accent-insensitive matching
             Join<Book, Tag> tagJoin = root.join("tags", JoinType.LEFT);
             Expression<String> tagNameEnUnaccent = builder.function("unaccent", String.class, builder.lower(tagJoin.get("nameEn")));
             Expression<String> tagNameFrUnaccent = builder.function("unaccent", String.class, builder.lower(tagJoin.get("nameFr")));
-            Predicate tagNameEnMatch = builder.like(tagNameEnUnaccent, searchPattern);
-            Predicate tagNameFrMatch = builder.like(tagNameFrUnaccent, searchPattern);
 
-            return builder.or(titleMatch, authorMatch, tagNameEnMatch, tagNameFrMatch);
+            List<Predicate> matches = new ArrayList<>();
+            for (String pattern : new String[] { termPattern, targetPattern }) {
+                if (pattern == null) {
+                    continue;
+                }
+                matches.add(builder.like(titleUnaccent, pattern));
+                matches.add(builder.like(authorUnaccent, pattern));
+                matches.add(builder.like(tagNameEnUnaccent, pattern));
+                matches.add(builder.like(tagNameFrUnaccent, pattern));
+            }
+            return builder.or(matches.toArray(new Predicate[0]));
         };
+    }
+
+    /**
+     * Normalize a term (accents, case, trailing book-format descriptors such as "-broché")
+     * into a LIKE pattern, or {@code null} when nothing searchable is left.
+     */
+    private static String toSearchPattern(String term) {
+        if (term == null || term.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = TextNormalizationUtils.stripBookFormatKeywords(TextNormalizationUtils.normalizeForSearch(term));
+        return normalized.isEmpty() ? null : "%" + normalized + "%";
     }
 
     public static Specification<Book> isLikedByCurrentUser() {

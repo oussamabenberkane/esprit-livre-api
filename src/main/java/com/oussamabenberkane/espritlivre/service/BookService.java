@@ -70,6 +70,8 @@ public class BookService {
 
     private final BookPackRepository bookPackRepository;
 
+    private final SearchSynonymService searchSynonymService;
+
     public BookService(
         BookRepository bookRepository,
         BookMapper bookMapper,
@@ -77,7 +79,8 @@ public class BookService {
         FileStorageService fileStorageService,
         AuthorRepository authorRepository,
         TagRepository tagRepository,
-        BookPackRepository bookPackRepository
+        BookPackRepository bookPackRepository,
+        SearchSynonymService searchSynonymService
     ) {
         this.bookRepository = bookRepository;
         this.bookMapper = bookMapper;
@@ -86,6 +89,7 @@ public class BookService {
         this.authorRepository = authorRepository;
         this.tagRepository = tagRepository;
         this.bookPackRepository = bookPackRepository;
+        this.searchSynonymService = searchSynonymService;
     }
 
     /**
@@ -281,7 +285,7 @@ public class BookService {
 
         // Apply search filter if provided
         if (StringUtils.hasText(search)) {
-            spec = spec.and(BookSpecifications.searchByText(search));
+            spec = spec.and(BookSpecifications.searchByText(search, searchSynonymService.resolve(search)));
         }
 
         // Apply individual filters only if parameters are provided
@@ -473,17 +477,20 @@ public class BookService {
 
         List<BookSuggestionDTO> suggestions = new ArrayList<>();
         String searchPattern = "%" + searchTerm.toLowerCase().trim() + "%";
+        // Admin-defined synonym: also suggest what the target matches (same pattern when none)
+        String targetPattern = searchSynonymService.resolve(searchTerm).map(t -> "%" + t + "%").orElse(searchPattern);
 
         // Get book title suggestions
         String titleQuery = """
             SELECT DISTINCT b.id, b.title
             FROM Book b
-            WHERE LOWER(b.title) LIKE :searchPattern
+            WHERE LOWER(b.title) LIKE :searchPattern OR LOWER(b.title) LIKE :targetPattern
             ORDER BY b.title
             """;
 
         List<Object[]> titles = em.createQuery(titleQuery, Object[].class)
             .setParameter("searchPattern", searchPattern)
+            .setParameter("targetPattern", targetPattern)
             .setMaxResults(MAX_SUGGESTIONS_PER_CATEGORY)
             .getResultList();
 
@@ -495,12 +502,13 @@ public class BookService {
         String authorQuery = """
             SELECT DISTINCT a.id, a.name
             FROM Author a
-            WHERE LOWER(a.name) LIKE :searchPattern
+            WHERE LOWER(a.name) LIKE :searchPattern OR LOWER(a.name) LIKE :targetPattern
             ORDER BY a.name
             """;
 
         List<Object[]> authors = em.createQuery(authorQuery, Object[].class)
             .setParameter("searchPattern", searchPattern)
+            .setParameter("targetPattern", targetPattern)
             .setMaxResults(MAX_SUGGESTIONS_PER_CATEGORY)
             .getResultList();
 
@@ -512,13 +520,15 @@ public class BookService {
         String categoryQuery = """
             SELECT DISTINCT t.id, t.nameEn
             FROM Tag t
-            WHERE (LOWER(t.nameEn) LIKE :searchPattern OR LOWER(t.nameFr) LIKE :searchPattern)
+            WHERE (LOWER(t.nameEn) LIKE :searchPattern OR LOWER(t.nameFr) LIKE :searchPattern
+                OR LOWER(t.nameEn) LIKE :targetPattern OR LOWER(t.nameFr) LIKE :targetPattern)
             AND t.type = com.oussamabenberkane.espritlivre.domain.enumeration.TagType.CATEGORY
             ORDER BY t.nameEn
             """;
 
         List<Object[]> categories = em.createQuery(categoryQuery, Object[].class)
             .setParameter("searchPattern", searchPattern)
+            .setParameter("targetPattern", targetPattern)
             .setMaxResults(MAX_SUGGESTIONS_PER_CATEGORY)
             .getResultList();
 

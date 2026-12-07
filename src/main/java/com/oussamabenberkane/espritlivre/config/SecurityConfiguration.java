@@ -88,6 +88,7 @@ public class SecurityConfiguration {
                     .ignoringRequestMatchers(mvc.pattern(HttpMethod.POST, "/api/webhooks/**"))
                     .ignoringRequestMatchers(mvc.pattern(HttpMethod.POST, "/api/delivery-fee/**"))
                     .ignoringRequestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/**"))
+                    .ignoringRequestMatchers(mvc.pattern(HttpMethod.POST, "/api/search-clicks"))
                     // Server-to-server bot calls (shared-secret auth, no browser/CSRF cookie).
                     .ignoringRequestMatchers(mvc.pattern("/internal/**"))
             )
@@ -120,6 +121,8 @@ public class SecurityConfiguration {
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/contact")).permitAll()
                     // Meta Conversions API relay (browser sends eventId for CAPI deduplication)
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/view-content")).permitAll()
+                    // Storefront: click on a search result (search → sales attribution)
+                    .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/search-clicks")).permitAll()
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/page-view")).permitAll()
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/search")).permitAll()
                     .requestMatchers(mvc.pattern(HttpMethod.POST, "/api/pixel/add-to-cart")).permitAll()

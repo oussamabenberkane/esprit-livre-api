@@ -125,6 +125,9 @@ public class Order implements Serializable {
     @Column(name = "order_origin", length = 20)
     private OrderOrigin orderOrigin;
 
+    @Column(name = "visitor_id", length = 64)
+    private String visitorId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     private User user;
 
@@ -575,6 +578,14 @@ public class Order implements Serializable {
 
     public void setOrderOrigin(OrderOrigin orderOrigin) {
         this.orderOrigin = orderOrigin;
+    }
+
+    public String getVisitorId() {
+        return this.visitorId;
+    }
+
+    public void setVisitorId(String visitorId) {
+        this.visitorId = visitorId;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here

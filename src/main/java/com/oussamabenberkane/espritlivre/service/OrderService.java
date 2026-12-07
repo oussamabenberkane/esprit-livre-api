@@ -120,6 +120,14 @@ public class OrderService {
      * @return the persisted entity.
      */
     public OrderDTO create(OrderDTO orderDTO) {
+        return create(orderDTO, null);
+    }
+
+    /**
+     * Create an order, remembering the storefront visitor id (X-Visitor-Id) so later
+     * analysis can link the order to the searches that preceded it.
+     */
+    public OrderDTO create(OrderDTO orderDTO, String visitorId) {
         LOG.debug("Request to create Order : {}", orderDTO);
 
         Order order = new Order();
@@ -128,6 +136,10 @@ public class OrderService {
         order.setUniqueId(uniqueIdGeneratorService.generateOrderUniqueId());
         order.setStatus(OrderStatus.PENDING);
         order.setCreatedAt(ZonedDateTime.now());
+        if (StringUtils.hasText(visitorId)) {
+            String trimmed = visitorId.trim();
+            order.setVisitorId(trimmed.length() <= 64 ? trimmed : trimmed.substring(0, 64));
+        }
 
         // Handle user assignment
         String currentUserLogin = SecurityUtils.getCurrentUserLogin().orElseThrow();

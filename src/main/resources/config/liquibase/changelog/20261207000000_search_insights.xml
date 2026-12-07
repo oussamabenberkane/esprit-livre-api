@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261207000000-1" author="system">
+        <comment>pg_trgm: typo diagnosis of zero-result searches (word_similarity)</comment>
+        <sql>CREATE EXTENSION IF NOT EXISTS pg_trgm;</sql>
+    </changeSet>
+
+    <changeSet id="20261207000000-2" author="system">
+        <comment>Admin triage state of a normalized search term</comment>
+        <createTable tableName="search_term_status">
+            <column name="normalized_term" type="varchar(255)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="text"/>
+            <column name="handled_at" type="timestamp"/>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="varchar(100)"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20261207000000-3" author="system">
+        <comment>Search synonyms: a normalized term also searches its target</comment>
+        <createSequence sequenceName="search_synonym_seq" startValue="1" incrementBy="1"/>
+        <createTable tableName="search_synonym">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="term" type="varchar(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="ux_search_synonym_term"/>
+            </column>
+            <column name="target" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(100)"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="20261207000000-4" author="system">
+        <comment>Clicks on a search result (search to sales attribution, lot 2)</comment>
+        <createSequence sequenceName="search_click_seq" startValue="1" incrementBy="1"/>
+        <createTable tableName="search_click">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="normalized_term" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="book_id" type="bigint"/>
+            <column name="pack_id" type="bigint"/>
+            <column name="position" type="integer"/>
+            <column name="visitor_id" type="varchar(64)"/>
+            <column name="user_login" type="varchar(100)"/>
+            <column name="clicked_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="search_click" indexName="idx_search_click_term_date">
+            <column name="normalized_term"/>
+            <column name="clicked_at"/>
+        </createIndex>
+        <createIndex tableName="search_click" indexName="idx_search_click_visitor">
+            <column name="visitor_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="20261207000000-5" author="system">
+        <comment>Visitor id on orders (search to sales attribution, lot 2)</comment>
+        <addColumn tableName="jhi_order">
+            <column name="visitor_id" type="varchar(64)"/>
+        </addColumn>
+        <createIndex tableName="jhi_order" indexName="idx_order_visitor_id">
+            <column name="visitor_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
