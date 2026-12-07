@@ -56,7 +56,7 @@ public class SearchDiagnosisService {
      * a single search by a single person → NOISE; otherwise → MISSING.
      */
     static Diagnosis classify(String term, long searchCount, long distinctSearchers, Optional<CatalogMatch> best) {
-        if (best.isPresent() && best.get().similarity() >= TYPO_MIN_SIMILARITY) {
+        if (best.map(m -> m.similarity() >= TYPO_MIN_SIMILARITY).orElse(false)) {
             return Diagnosis.TYPO;
         }
         String stripped = term == null ? "" : term.strip();
