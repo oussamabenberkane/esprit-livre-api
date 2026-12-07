@@ -103,32 +103,112 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     Optional<Order> findByUniqueIdAndActiveTrue(@Param("uniqueId") String uniqueId);
 
     /**
-     * Aggregate order statistics grouped by customer phone number.
-     * Customers are identified by phone across the app (the vast majority of orders
-     * are guest orders linked only by phone, not by the user FK), so per-customer
-     * spending must be keyed on the (already normalized) order phone.
-     * Only counts active, DELIVERED orders so the figures match the dashboard's
-     * revenue definition (gross {@code total_amount}, including shipping).
-     *
-     * @param phones the normalized phone numbers to aggregate
-     * @return one row per phone that has at least one delivered order
+     * Matches every active order to the customer accounts it belongs to. An order belongs to an
+     * account when it is linked to it, was created by it, carries the same phone number (last 9
+     * digits, so "0550…", "+213550…", "213550…" and "550…" agree) or the same e-mail.
+     * Most orders are guest orders, so the account link alone misses them.
+     * matched_by says which rule found the order: ACCOUNT, then PHONE, then EMAIL.
      */
-    @Query(
-        "select o.phone as phone, count(o.id) as orderCount, coalesce(sum(o.totalAmount), 0) as totalSpent " +
-        "from Order o " +
-        "where o.phone in :phones " +
-        "  and o.active = true " +
-        "  and o.status = com.oussamabenberkane.espritlivre.domain.enumeration.OrderStatus.DELIVERED " +
-        "group by o.phone"
-    )
-    List<UserOrderStatsProjection> findDeliveredOrderStatsByPhones(@Param("phones") List<String> phones);
+    String CUSTOMER_ORDER_MATCH =
+        """
+        with cu as materialized (
+            select u.id as user_id, u.login as login,
+                   right(regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g'), 9) as p9,
+                   lower(trim(coalesce(u.email, ''))) as em
+            from jhi_user u
+            where u.id in (:userIds)
+        ),
+        co as materialized (
+            select o.id, o.user_id, o.created_by, o.status, o.total_amount, o.created_at,
+                   right(regexp_replace(coalesce(o.phone, ''), '\\D', '', 'g'), 9) as p9,
+                   lower(trim(coalesce(o.email, ''))) as em
+            from jhi_order o
+            where coalesce(o.active, true)
+        ),
+        hits as (
+            select cu.user_id as customer_id, co.id as order_id, 1 as rule from cu join co on co.user_id = cu.user_id
+            union all
+            select cu.user_id, co.id, 1 from cu join co on co.created_by = cu.login
+            union all
+            select cu.user_id, co.id, 2 from cu join co on co.p9 = cu.p9 where length(cu.p9) = 9
+            union all
+            select cu.user_id, co.id, 3 from cu join co on co.em = cu.em where cu.em <> ''
+        ),
+        best as (
+            select customer_id, order_id, min(rule) as rule from hits group by customer_id, order_id
+        ),
+        mt as (
+            select best.customer_id, best.order_id, co.status, co.total_amount, co.created_at,
+                   case best.rule when 1 then 'ACCOUNT' when 2 then 'PHONE' else 'EMAIL' end as matched_by
+            from best join co on co.id = best.order_id
+        )
+        """;
 
     /**
-     * Projection for aggregated per-customer order statistics.
+     * Per-account order statistics, one row per account that has at least one matching order.
+     * Amounts are gross order totals (shipping included), like the dashboard.
      */
-    interface UserOrderStatsProjection {
-        String getPhone();
-        Long getOrderCount();
+    @Query(
+        value = CUSTOMER_ORDER_MATCH +
+        """
+        select customer_id as userId,
+               count(*) filter (where status <> 'CANCELLED') as orderCount,
+               count(*) filter (where status = 'DELIVERED') as deliveredCount,
+               count(*) filter (where status in ('PENDING', 'CONFIRMED', 'SHIPPED')) as inProgressCount,
+               count(*) filter (where status = 'CANCELLED') as cancelledCount,
+               coalesce(sum(total_amount) filter (where status = 'DELIVERED'), 0) as totalSpent,
+               coalesce(sum(total_amount) filter (where status in ('PENDING', 'CONFIRMED', 'SHIPPED')), 0) as inProgressAmount,
+               cast(extract(epoch from min(created_at)) * 1000 as bigint) as firstOrderAtMs,
+               cast(extract(epoch from max(created_at)) * 1000 as bigint) as lastOrderAtMs
+        from mt
+        group by customer_id
+        """,
+        nativeQuery = true
+    )
+    List<CustomerOrderStatsProjection> findCustomerOrderStats(@Param("userIds") List<String> userIds);
+
+    /**
+     * The orders matching one account, most recent first, with the rule that matched each.
+     */
+    @Query(
+        value = CUSTOMER_ORDER_MATCH +
+        """
+        select order_id as orderId, matched_by as matchedBy
+        from mt
+        order by created_at desc nulls last, order_id desc
+        limit :maxOrders
+        """,
+        nativeQuery = true
+    )
+    List<CustomerOrderMatchProjection> findCustomerOrderMatches(
+        @Param("userIds") List<String> userIds,
+        @Param("maxOrders") int maxOrders
+    );
+
+    /**
+     * Loads orders with their items, books and packs in one query.
+     */
+    @Query(
+        "select distinct o from Order o " +
+        "left join fetch o.orderItems i left join fetch i.book left join fetch i.bookPack " +
+        "where o.id in :ids"
+    )
+    List<Order> findAllWithItemsByIdIn(@Param("ids") List<Long> ids);
+
+    interface CustomerOrderStatsProjection {
+        String getUserId();
+        Number getOrderCount();
+        Number getDeliveredCount();
+        Number getInProgressCount();
+        Number getCancelledCount();
         BigDecimal getTotalSpent();
+        BigDecimal getInProgressAmount();
+        Number getFirstOrderAtMs();
+        Number getLastOrderAtMs();
+    }
+
+    interface CustomerOrderMatchProjection {
+        Number getOrderId();
+        String getMatchedBy();
     }
 }

@@ -2,16 +2,19 @@ package com.oussamabenberkane.espritlivre.web.rest;
 
 import com.oussamabenberkane.espritlivre.security.SecurityUtils;
 import com.oussamabenberkane.espritlivre.service.AppUserService;
+import com.oussamabenberkane.espritlivre.service.CustomerOrderService;
 import com.oussamabenberkane.espritlivre.service.FileStorageService;
 import com.oussamabenberkane.espritlivre.service.ImageMigrationService;
 import com.oussamabenberkane.espritlivre.service.dto.AppUserDTO;
 import com.oussamabenberkane.espritlivre.service.dto.MigrationStatusDTO;
 import com.oussamabenberkane.espritlivre.service.dto.PasswordChangeDTO;
+import com.oussamabenberkane.espritlivre.service.dto.customer.CustomerOrderDTO;
 import com.oussamabenberkane.espritlivre.web.rest.errors.BadRequestAlertException;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
@@ -41,10 +44,18 @@ public class AdminResource {
 
     private final ImageMigrationService imageMigrationService;
 
-    public AdminResource(AppUserService appUserService, FileStorageService fileStorageService, ImageMigrationService imageMigrationService) {
+    private final CustomerOrderService customerOrderService;
+
+    public AdminResource(
+        AppUserService appUserService,
+        FileStorageService fileStorageService,
+        ImageMigrationService imageMigrationService,
+        CustomerOrderService customerOrderService
+    ) {
         this.appUserService = appUserService;
         this.fileStorageService = fileStorageService;
         this.imageMigrationService = imageMigrationService;
+        this.customerOrderService = customerOrderService;
     }
 
     /**
@@ -64,6 +75,19 @@ public class AdminResource {
         LOG.debug("REST request to get all non-admin users with active filter: {} and search: {}", active, search);
         Page<AppUserDTO> page = appUserService.getAllNonAdminUsers(active, search, pageable);
         return ResponseEntity.ok(page);
+    }
+
+    /**
+     * {@code GET  /admin/users/{id}/orders} : The orders of a customer account, most recent first,
+     * with their books. Includes guest orders placed with the account's phone number or e-mail.
+     *
+     * @param id the id of the user.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the orders in body.
+     */
+    @GetMapping("/users/{id}/orders")
+    public ResponseEntity<List<CustomerOrderDTO>> getUserOrders(@PathVariable String id) {
+        LOG.debug("REST request to get the orders of user {}", id);
+        return ResponseEntity.ok(customerOrderService.ordersOf(id));
     }
 
     /**

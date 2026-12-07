@@ -1,5 +1,6 @@
 package com.oussamabenberkane.espritlivre.service.dto;
 
+import com.oussamabenberkane.espritlivre.service.dto.customer.CustomerOrderStats;
 import com.oussamabenberkane.espritlivre.domain.enumeration.ShippingMethod;
 import com.oussamabenberkane.espritlivre.domain.enumeration.ShippingProvider;
 import jakarta.validation.constraints.Email;
@@ -59,11 +60,24 @@ public class AppUserDTO {
 
     private boolean activated = false;
 
-    // Aggregated order statistics (populated for admin user listings only).
-    // Counts active, DELIVERED orders; totalSpent is the gross amount paid (incl. shipping).
+    // Aggregated order statistics (populated for admin user listings only), over every order
+    // attributed to the account by account link, phone or e-mail.
+    // totalOrders counts non-cancelled orders; totalSpent is the gross total of delivered orders.
     private long totalOrders = 0;
 
     private BigDecimal totalSpent = BigDecimal.ZERO;
+
+    private long deliveredOrders = 0;
+
+    private long inProgressOrders = 0;
+
+    private long cancelledOrders = 0;
+
+    private BigDecimal inProgressAmount = BigDecimal.ZERO;
+
+    private Instant firstOrderAt;
+
+    private Instant lastOrderAt;
 
     // Getters and Setters
     public String getId() {
@@ -208,6 +222,41 @@ public class AppUserDTO {
 
     public void setTotalSpent(BigDecimal totalSpent) {
         this.totalSpent = totalSpent;
+    }
+
+    public long getDeliveredOrders() {
+        return deliveredOrders;
+    }
+
+    public long getInProgressOrders() {
+        return inProgressOrders;
+    }
+
+    public long getCancelledOrders() {
+        return cancelledOrders;
+    }
+
+    public BigDecimal getInProgressAmount() {
+        return inProgressAmount;
+    }
+
+    public Instant getFirstOrderAt() {
+        return firstOrderAt;
+    }
+
+    public Instant getLastOrderAt() {
+        return lastOrderAt;
+    }
+
+    public void applyOrderStats(CustomerOrderStats stats) {
+        this.totalOrders = stats.orderCount();
+        this.totalSpent = stats.totalSpent();
+        this.deliveredOrders = stats.deliveredCount();
+        this.inProgressOrders = stats.inProgressCount();
+        this.cancelledOrders = stats.cancelledCount();
+        this.inProgressAmount = stats.inProgressAmount();
+        this.firstOrderAt = stats.firstOrderAt();
+        this.lastOrderAt = stats.lastOrderAt();
     }
 
     @Override

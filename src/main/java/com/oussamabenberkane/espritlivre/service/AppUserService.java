@@ -2,11 +2,11 @@ package com.oussamabenberkane.espritlivre.service;
 
 import com.oussamabenberkane.espritlivre.config.ApplicationProperties;
 import com.oussamabenberkane.espritlivre.domain.User;
-import com.oussamabenberkane.espritlivre.repository.OrderRepository;
 import com.oussamabenberkane.espritlivre.repository.UserRepository;
 import com.oussamabenberkane.espritlivre.security.SecurityUtils;
 import com.oussamabenberkane.espritlivre.service.dto.AppUserDTO;
 import com.oussamabenberkane.espritlivre.service.dto.PasswordChangeDTO;
+import com.oussamabenberkane.espritlivre.service.dto.customer.CustomerOrderStats;
 import com.oussamabenberkane.espritlivre.service.specs.UserSpecifications;
 import com.oussamabenberkane.espritlivre.web.rest.errors.BadRequestAlertException;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -54,7 +54,7 @@ public class AppUserService {
     private final MailService mailService;
     private final CacheManager cacheManager;
     private final OrderService orderService;
-    private final OrderRepository orderRepository;
+    private final CustomerOrderService customerOrderService;
     private final FileStorageService fileStorageService;
     private final RestTemplate restTemplate;
     private final ApplicationProperties applicationProperties;
@@ -67,7 +67,7 @@ public class AppUserService {
         MailService mailService,
         CacheManager cacheManager,
         OrderService orderService,
-        OrderRepository orderRepository,
+        CustomerOrderService customerOrderService,
         FileStorageService fileStorageService,
         RestTemplate restTemplate,
         ApplicationProperties applicationProperties
@@ -76,7 +76,7 @@ public class AppUserService {
         this.mailService = mailService;
         this.cacheManager = cacheManager;
         this.orderService = orderService;
-        this.orderRepository = orderRepository;
+        this.customerOrderService = customerOrderService;
         this.fileStorageService = fileStorageService;
         this.restTemplate = restTemplate;
         this.applicationProperties = applicationProperties;
@@ -568,33 +568,15 @@ public class AppUserService {
 
         Page<User> users = userRepository.findAll(buildNonAdminUserSpec(active, search), pageable);
 
-        // Attribute delivered orders to each user by normalized phone (the app's
-        // customer key) — most orders are guest orders linked only by phone, so the
-        // user FK alone would miss them. One grouped query for the page, no N+1.
-        Map<String, String> normalizedPhoneByUserId = new HashMap<>();
-        for (User user : users.getContent()) {
-            String normalizedPhone = OrderService.normalizePhoneNumber(user.getPhone());
-            if (normalizedPhone != null && !normalizedPhone.isEmpty()) {
-                normalizedPhoneByUserId.put(user.getId(), normalizedPhone);
-            }
-        }
-
-        List<String> phones = normalizedPhoneByUserId.values().stream().distinct().toList();
-        Map<String, OrderRepository.UserOrderStatsProjection> statsByPhone = phones.isEmpty()
-            ? Map.of()
-            : orderRepository
-                .findDeliveredOrderStatsByPhones(phones)
-                .stream()
-                .collect(Collectors.toMap(OrderRepository.UserOrderStatsProjection::getPhone, stats -> stats));
+        // Orders are attributed by account link, phone or e-mail: most orders are guest orders,
+        // so the account link alone would miss them. One grouped query for the page, no N+1.
+        Map<String, CustomerOrderStats> statsByUserId = customerOrderService.statsFor(
+            users.getContent().stream().map(User::getId).toList()
+        );
 
         return users.map(user -> {
             AppUserDTO dto = mapToDTO(user);
-            String normalizedPhone = normalizedPhoneByUserId.get(user.getId());
-            OrderRepository.UserOrderStatsProjection stats = normalizedPhone != null ? statsByPhone.get(normalizedPhone) : null;
-            if (stats != null) {
-                dto.setTotalOrders(stats.getOrderCount() != null ? stats.getOrderCount() : 0L);
-                dto.setTotalSpent(stats.getTotalSpent() != null ? stats.getTotalSpent() : BigDecimal.ZERO);
-            }
+            dto.applyOrderStats(statsByUserId.getOrDefault(user.getId(), CustomerOrderStats.NONE));
             return dto;
         });
     }
@@ -654,6 +636,7 @@ public class AppUserService {
 
         // Fetch matching non-admin users, sorted by creation date descending
         List<User> users = userRepository.findAll(buildNonAdminUserSpec(active, search), Sort.by(Sort.Direction.DESC, "createdDate"));
+        Map<String, CustomerOrderStats> statsByUserId = customerOrderService.statsFor(users.stream().map(User::getId).toList());
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Users");
@@ -676,7 +659,8 @@ public class AppUserService {
                 "ID", "Login", "First Name", "Last Name", "Email", "Phone",
                 "Wilaya", "City", "Street Address", "Postal Code",
                 "Language", "Shipping Method", "Shipping Provider",
-                "Activated", "Image URL", "Created Date"
+                "Activated", "Image URL", "Created Date",
+                "Orders", "Delivered orders", "Orders in progress", "Spent (delivered)", "Last order"
             };
 
             for (int i = 0; i < headers.length; i++) {
@@ -717,6 +701,12 @@ public class AppUserService {
                 createCell(row, 13, user.isActivated() ? "Yes" : "No", dataStyle);
                 createCell(row, 14, user.getImageUrl(), dataStyle);
                 createCell(row, 15, user.getCreatedDate() != null ? dateFormatter.format(user.getCreatedDate()) : "", dataStyle);
+                CustomerOrderStats stats = statsByUserId.getOrDefault(user.getId(), CustomerOrderStats.NONE);
+                row.createCell(16).setCellValue(stats.orderCount());
+                row.createCell(17).setCellValue(stats.deliveredCount());
+                row.createCell(18).setCellValue(stats.inProgressCount());
+                row.createCell(19).setCellValue(stats.totalSpent().doubleValue());
+                createCell(row, 20, stats.lastOrderAt() != null ? dateFormatter.format(stats.lastOrderAt()) : "", dataStyle);
             }
 
             // Auto-size columns
