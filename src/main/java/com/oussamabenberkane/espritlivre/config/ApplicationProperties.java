@@ -25,6 +25,11 @@ public class ApplicationProperties {
 
     private final Bot bot = new Bot();
 
+    /** Public storefront address, for links in e-mails (newsletter confirmation, unsubscribe). */
+    private String shopUrl = "https://espritlivre.com";
+
+    private final Newsletter newsletter = new Newsletter();
+
     // jhipster-needle-application-properties-property
 
     public Liquibase getLiquibase() {
@@ -65,6 +70,18 @@ public class ApplicationProperties {
 
     public Bot getBot() {
         return bot;
+    }
+
+    public String getShopUrl() {
+        return shopUrl;
+    }
+
+    public void setShopUrl(String shopUrl) {
+        this.shopUrl = shopUrl;
+    }
+
+    public Newsletter getNewsletter() {
+        return newsletter;
     }
 
     // jhipster-needle-application-properties-property-getter
@@ -175,6 +192,20 @@ public class ApplicationProperties {
 
         public void setSharedSecret(String sharedSecret) {
             this.sharedSecret = sharedSecret;
+        }
+    }
+
+    public static class Newsletter {
+
+        /** Key of the personal links sent to past customers. Falls back to application.bot.shared-secret. */
+        private String secret;
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
         }
     }
 

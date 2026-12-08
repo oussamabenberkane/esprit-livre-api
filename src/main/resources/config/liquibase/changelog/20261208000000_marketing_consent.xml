@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261208000000-1" author="system">
+        <comment>Marketing consent register: one contact per channel and address, with its proof</comment>
+        <createSequence sequenceName="marketing_contact_seq" startValue="1" incrementBy="1"/>
+        <createTable tableName="marketing_contact">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="channel" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="address" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="varchar(100)"/>
+            <column name="last_name" type="varchar(150)"/>
+            <column name="source" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="consent_text_version" type="varchar(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="order_unique_id" type="varchar(50)"/>
+            <column name="user_id" type="varchar(100)"/>
+            <column name="phone_edited" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="token" type="varchar(64)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="ux_marketing_contact_token"/>
+            </column>
+            <column name="consented_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="confirmation_sent_at" type="timestamp"/>
+            <column name="confirmed_at" type="timestamp"/>
+            <column name="unsubscribed_at" type="timestamp"/>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="marketing_contact" columnNames="channel, address" constraintName="ux_marketing_contact_channel_address"/>
+        <createIndex tableName="marketing_contact" indexName="idx_marketing_contact_status">
+            <column name="channel"/>
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="marketing_contact" indexName="idx_marketing_contact_order">
+            <column name="order_unique_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="20261208000000-2" author="system">
+        <comment>Marketing consent journal: one immutable line per change of a contact</comment>
+        <createSequence sequenceName="marketing_consent_event_seq" startValue="1" incrementBy="1"/>
+        <createTable tableName="marketing_consent_event">
+            <column name="id" type="bigint">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="contact_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_marketing_consent_event_contact" references="marketing_contact(id)"/>
+            </column>
+            <column name="event" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="varchar(20)"/>
+            <column name="consent_text_version" type="varchar(40)"/>
+            <column name="detail" type="varchar(255)"/>
+            <column name="ip" type="varchar(64)"/>
+            <column name="user_agent" type="varchar(400)"/>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="varchar(100)"/>
+        </createTable>
+        <createIndex tableName="marketing_consent_event" indexName="idx_marketing_consent_event_contact">
+            <column name="contact_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

@@ -250,6 +250,11 @@ application:
     internal-url: ${BOT_INTERNAL_URL:http://whatsapp-agent:8000}
     # Shared secret guarding the bot<->API internal endpoints. Set in prod via .env.
     shared-secret: ${INTERNAL_SHARED_SECRET:}
+  # Storefront address used in e-mail links (newsletter confirmation, unsubscribe).
+  shop-url: ${APPLICATION_SHOP_URL:https://espritlivre.com}
+  newsletter:
+    # Key of the personal "subscribe me" links sent to past customers (falls back to the bot secret).
+    secret: ${NEWSLETTER_SECRET:}
 
 shipping:
   origin-wilaya: ${SHIPPING_ORIGIN_WILAYA:Bejaia}

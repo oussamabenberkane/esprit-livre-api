@@ -156,6 +156,23 @@ public class MailService {
         sendEmail(user.getPendingEmail(), subject, content, false, true);
     }
 
+    /**
+     * Double opt-in: asks a customer to confirm the address they gave on the thank-you page.
+     * Nothing is sent to this address again unless they click.
+     */
+    @Async
+    public void sendNewsletterConfirmation(String to, String firstName, String confirmUrl, String unsubscribeUrl, String lang) {
+        Locale locale = Locale.forLanguageTag(lang != null && lang.toLowerCase(Locale.ROOT).startsWith("en") ? "en" : "fr");
+        Context context = new Context(locale);
+        context.setVariable("firstName", firstName);
+        context.setVariable("confirmUrl", confirmUrl);
+        context.setVariable("unsubscribeUrl", unsubscribeUrl);
+        context.setVariable("shopUrl", applicationProperties.getShopUrl());
+        String content = templateEngine.process("mail/newsletterConfirmation", context);
+        String subject = messageSource.getMessage("email.newsletter.subject", null, locale);
+        sendEmail(to, subject, content, false, true);
+    }
+
     @Async
     public void sendNewOrderNotificationToAdmin(OrderDTO order, String adminPanelUrl) {
         LOG.debug("Sending new order notification to admin for order: {}", order.getUniqueId());

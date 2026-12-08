@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{email.newsletter.subject}">Confirmez votre inscription</title>
+</head>
+<body style="margin:0;padding:0;background-color:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;">
+    <tr>
+        <td align="center" style="padding:40px 16px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+                <tr>
+                    <td style="font-family:Georgia,'Times New Roman',serif;font-size:15px;letter-spacing:2px;color:#1c2d55;padding-bottom:36px;">
+                        ESPRIT LIVRE
+                    </td>
+                </tr>
+                <tr>
+                    <td style="font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.15;color:#1c2d55;padding-bottom:18px;">
+                        <span th:if="${firstName != null}" th:text="#{email.newsletter.title(${firstName})}">Encore un clic, Amina.</span>
+                        <span th:unless="${firstName != null}" th:text="#{email.newsletter.titleNoName}">Encore un clic.</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#3b4560;padding-bottom:28px;"
+                        th:text="#{email.newsletter.body}">
+                        Confirmez votre adresse pour recevoir nos nouveautés à prix réduit, avant tout le monde.
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding-bottom:28px;">
+                        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td style="background-color:#1f4d3a;border-radius:4px;">
+                                    <a th:href="${confirmUrl}" href="#"
+                                       style="display:inline-block;padding:14px 28px;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#ffffff;text-decoration:none;"
+                                       th:text="#{email.newsletter.button}">Je confirme mon inscription</a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="border-top:1px solid #e7dfcd;padding-top:20px;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#6b7280;">
+                        <p style="margin:0 0 10px 0;" th:text="#{email.newsletter.promise}">Un message par semaine au plus. Désinscription en un clic.</p>
+                        <p style="margin:0 0 10px 0;" th:text="#{email.newsletter.ignore}">Vous n'avez rien demandé ? Ignorez cet e-mail : sans votre clic, vous ne recevrez rien.</p>
+                        <p style="margin:0;">
+                            <a th:href="${unsubscribeUrl}" href="#" style="color:#6b7280;" th:text="#{email.newsletter.unsubscribe}">Ne plus recevoir d'e-mails d'Esprit Livre</a>
+                        </p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

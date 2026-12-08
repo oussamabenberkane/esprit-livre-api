@@ -105,6 +105,7 @@ jhipster:
 application:
   admin-email: ${ADMIN_EMAIL:contact@espritlivre.com}
   admin-panel-url: ${ADMIN_PANEL_URL:http://localhost:8080/admin}
+  shop-url: ${APPLICATION_SHOP_URL:http://localhost:5173}
   keycloak:
     admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
     admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
