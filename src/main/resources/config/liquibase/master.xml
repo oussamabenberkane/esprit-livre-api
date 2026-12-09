@@ -61,5 +61,6 @@
     <include file="config/liquibase/changelog/20260611000000_add_search_log_table.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261207000000_search_insights.xml" relativeToChangelogFile="false"/>
     <include file="config/liquibase/changelog/20261208000000_marketing_consent.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/20261209000000_add_chosen_books_to_order_item.xml" relativeToChangelogFile="false"/>
     <!-- jhipster-needle-liquibase-add-incremental-changelog - JHipster will add incremental liquibase changelogs here -->
 </databaseChangeLog>

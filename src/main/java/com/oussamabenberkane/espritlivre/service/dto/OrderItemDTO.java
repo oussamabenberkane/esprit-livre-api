@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -43,6 +44,28 @@ public class OrderItemDTO implements Serializable {
     private Long bookPackId;
 
     private String bookPackTitle;
+
+    /** Sent by the site for a pack "N books of your choice": ids of the books the customer picked in that pack. */
+    private List<Long> chosenBookIds;
+
+    /** Titles of the books the customer picked (pack "N books of your choice"), comma-separated. */
+    private String chosenBooks;
+
+    public List<Long> getChosenBookIds() {
+        return chosenBookIds;
+    }
+
+    public void setChosenBookIds(List<Long> chosenBookIds) {
+        this.chosenBookIds = chosenBookIds;
+    }
+
+    public String getChosenBooks() {
+        return chosenBooks;
+    }
+
+    public void setChosenBooks(String chosenBooks) {
+        this.chosenBooks = chosenBooks;
+    }
 
     public Long getId() {
         return id;

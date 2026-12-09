@@ -41,6 +41,10 @@ public class OrderItem implements Serializable {
     @Column(name = "product_title_snapshot")
     private String productTitleSnapshot;
 
+    /** For a pack "N books of your choice": the titles the customer picked, comma-separated. */
+    @Column(name = "chosen_books", length = 1000)
+    private String chosenBooks;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JsonIgnoreProperties(value = { "user", "orderItems" }, allowSetters = true)
     private Order order;
@@ -157,6 +161,14 @@ public class OrderItem implements Serializable {
 
     public void setProductTitleSnapshot(String productTitleSnapshot) {
         this.productTitleSnapshot = productTitleSnapshot;
+    }
+
+    public String getChosenBooks() {
+        return this.chosenBooks;
+    }
+
+    public void setChosenBooks(String chosenBooks) {
+        this.chosenBooks = chosenBooks;
     }
 
     public BookPack getBookPack() {

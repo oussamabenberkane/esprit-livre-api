@@ -228,6 +228,7 @@ public class OrderService {
                         .orElseThrow(() -> new BadRequestAlertException("Book pack not found", "orderItem", "bookpacknotfound"));
 
                     orderItem.setBookPack(bookPack);
+                    orderItem.setChosenBooks(chosenBookTitles(bookPack, itemDTO.getChosenBookIds()));
                 }
                 else {
                     throw new BadRequestAlertException("Invalid order item: must specify either bookId (for BOOK type) or bookPackId (for PACK type)", "orderItem", "invaliditem");
@@ -292,6 +293,30 @@ public class OrderService {
         }
 
         return savedOrderDTO;
+    }
+
+    /**
+     * Titles of the books a customer picked in a pack "N books of your choice", in the order picked, comma-separated.
+     * Only books of that pack count, each once; null when nothing valid was picked (an ordinary pack).
+     */
+    private String chosenBookTitles(BookPack bookPack, List<Long> chosenBookIds) {
+        if (chosenBookIds == null || chosenBookIds.isEmpty()) {
+            return null;
+        }
+        java.util.Map<Long, String> titles = new java.util.HashMap<>();
+        for (Book book : bookPack.getBooks()) {
+            titles.put(book.getId(), book.getTitle());
+        }
+        String joined = chosenBookIds
+            .stream()
+            .distinct()
+            .filter(titles::containsKey)
+            .map(id -> titles.get(id).replace("*", "").trim())
+            .collect(java.util.stream.Collectors.joining(", "));
+        if (joined.isEmpty()) {
+            return null;
+        }
+        return joined.length() > 1000 ? joined.substring(0, 1000) : joined;
     }
 
     private String getValueOrUserFallback(String providedValue, String userValue) {

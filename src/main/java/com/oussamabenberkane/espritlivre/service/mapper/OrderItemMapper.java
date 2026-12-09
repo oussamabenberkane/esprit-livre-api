@@ -26,6 +26,7 @@ public interface OrderItemMapper extends EntityMapper<OrderItemDTO, OrderItem> {
     @Mapping(target = "bookAuthor", source = "book.author.name")
     @Mapping(target = "bookPackId", source = "bookPack.id")
     @Mapping(target = "bookPackTitle", source = "bookPack.title")
+    @Mapping(target = "chosenBookIds", ignore = true)
     OrderItemDTO toDto(OrderItem s);
 
     @Named("mapBookId")
