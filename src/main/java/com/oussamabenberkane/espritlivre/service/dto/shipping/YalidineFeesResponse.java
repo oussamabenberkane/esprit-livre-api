@@ -20,8 +20,9 @@ public class YalidineFeesResponse {
 
     private Integer zone;
 
+    // Yalidine may send amounts as numbers or as text with decimals ("50.00"): BigDecimal reads both
     @JsonProperty("retour_fee")
-    private Integer returnFee;
+    private BigDecimal returnFee;
 
     @JsonProperty("cod_percentage")
     private Double codPercentage;
@@ -30,7 +31,7 @@ public class YalidineFeesResponse {
     private Double insurancePercentage;
 
     @JsonProperty("oversize_fee")
-    private Integer oversizeFee;
+    private BigDecimal oversizeFee;
 
     @JsonProperty("per_commune")
     private Map<String, CommuneFees> perCommune;
@@ -59,11 +60,11 @@ public class YalidineFeesResponse {
         this.zone = zone;
     }
 
-    public Integer getReturnFee() {
+    public BigDecimal getReturnFee() {
         return returnFee;
     }
 
-    public void setReturnFee(Integer returnFee) {
+    public void setReturnFee(BigDecimal returnFee) {
         this.returnFee = returnFee;
     }
 
@@ -83,11 +84,11 @@ public class YalidineFeesResponse {
         this.insurancePercentage = insurancePercentage;
     }
 
-    public Integer getOversizeFee() {
+    public BigDecimal getOversizeFee() {
         return oversizeFee;
     }
 
-    public void setOversizeFee(Integer oversizeFee) {
+    public void setOversizeFee(BigDecimal oversizeFee) {
         this.oversizeFee = oversizeFee;
     }
 
