@@ -813,6 +813,7 @@ public class OrderService {
             List<Order> activeOrders = orderRepository.findAll().stream()
                 .filter(order -> order.getUser() != null && order.getUser().getId().equals(user.getId()))
                 .filter(order -> order.getStatus() == OrderStatus.PENDING ||
+                                order.getStatus() == OrderStatus.CALLBACK ||
                                 order.getStatus() == OrderStatus.CONFIRMED ||
                                 order.getStatus() == OrderStatus.SHIPPED)
                 .toList();

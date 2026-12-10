@@ -152,12 +152,12 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
         value = CUSTOMER_ORDER_MATCH +
         """
         select customer_id as userId,
-               count(*) filter (where status <> 'CANCELLED') as orderCount,
+               count(*) filter (where status not in ('CANCELLED', 'NO_ANSWER')) as orderCount,
                count(*) filter (where status = 'DELIVERED') as deliveredCount,
-               count(*) filter (where status in ('PENDING', 'CONFIRMED', 'SHIPPED')) as inProgressCount,
+               count(*) filter (where status in ('PENDING', 'CALLBACK', 'CONFIRMED', 'SHIPPED')) as inProgressCount,
                count(*) filter (where status = 'CANCELLED') as cancelledCount,
                coalesce(sum(total_amount) filter (where status = 'DELIVERED'), 0) as totalSpent,
-               coalesce(sum(total_amount) filter (where status in ('PENDING', 'CONFIRMED', 'SHIPPED')), 0) as inProgressAmount,
+               coalesce(sum(total_amount) filter (where status in ('PENDING', 'CALLBACK', 'CONFIRMED', 'SHIPPED')), 0) as inProgressAmount,
                cast(extract(epoch from min(created_at)) * 1000 as bigint) as firstOrderAtMs,
                cast(extract(epoch from max(created_at)) * 1000 as bigint) as lastOrderAtMs
         from mt
