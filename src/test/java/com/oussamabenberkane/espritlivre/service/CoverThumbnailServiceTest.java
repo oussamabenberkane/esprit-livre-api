@@ -40,6 +40,13 @@ class CoverThumbnailServiceTest {
         imageConversionService = new ImageConversionService();
         service = new CoverThumbnailService(imageConversionService, media.resolve("thumbnails").toString());
         books = Files.createDirectories(media.resolve("books"));
+        // The WebP library ships its native part for Linux, Windows and Intel Macs only:
+        // elsewhere (Apple Silicon without Rosetta) these tests cannot make any WebP file
+        try {
+            imageConversionService.convertToWebP(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), 0.8f);
+        } catch (LinkageError e) {
+            abort("WebP native library not available on this machine: " + e);
+        }
     }
 
     @Test

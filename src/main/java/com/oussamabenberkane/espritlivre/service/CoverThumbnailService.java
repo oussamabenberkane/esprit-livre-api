@@ -105,8 +105,10 @@ public class CoverThumbnailService {
                 makeCopy(original, originalTime, copy, width);
                 return copy;
             }
-        } catch (IOException | RuntimeException e) {
-            LOG.warn("Could not make a {} px copy of {}, serving the original: {}", width, original, e.getMessage());
+        } catch (IOException | RuntimeException | LinkageError e) {
+            // LinkageError: the WebP library relies on a native part; if it cannot load on this
+            // machine, conversions throw an Error, and the cover must still be served
+            LOG.warn("Could not make a {} px copy of {}, serving the original: {}", width, original, e.toString());
             return original;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
