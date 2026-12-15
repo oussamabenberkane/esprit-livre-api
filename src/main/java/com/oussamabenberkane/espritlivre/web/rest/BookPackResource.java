@@ -176,10 +176,15 @@ public class BookPackResource {
      * Returns a default placeholder image if the cover is not found or fails to load.
      *
      * @param id the id of the book pack.
+     * @param width optional ({@code ?w=400}): the largest width the cover is shown at; a lighter copy
+     *              at most that wide is returned (see {@link com.oussamabenberkane.espritlivre.service.CoverThumbnailService}).
      * @return the {@link ResponseEntity} with the image file.
      */
     @GetMapping("/{id}/cover")
-    public ResponseEntity<Resource> getBookPackCover(@PathVariable("id") Long id) {
+    public ResponseEntity<Resource> getBookPackCover(
+        @PathVariable("id") Long id,
+        @RequestParam(value = "w", required = false) Integer width
+    ) {
         LOG.debug("REST request to get BookPack cover : {}", id);
 
         Optional<BookPackDTO> bookPackDTO = bookPackService.findOne(id);
@@ -193,8 +198,8 @@ public class BookPackResource {
         }
 
         try {
-            Resource resource = fileStorageService.loadImageAsResource(coverImageUrl);
-            String contentType = fileStorageService.getImageContentType(coverImageUrl);
+            Resource resource = fileStorageService.loadImageAsResource(coverImageUrl, width);
+            String contentType = fileStorageService.getImageContentType(resource.getFilename());
 
             return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))

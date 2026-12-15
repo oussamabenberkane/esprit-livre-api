@@ -30,11 +30,14 @@ public class FileStorageService {
 
     private final ImageConversionService imageConversionService;
 
+    private final CoverThumbnailService coverThumbnailService;
+
     @Value("${media.root-dir:src/main/resources/media}")
     private String mediaRootDir;
 
-    public FileStorageService(ImageConversionService imageConversionService) {
+    public FileStorageService(ImageConversionService imageConversionService, CoverThumbnailService coverThumbnailService) {
         this.imageConversionService = imageConversionService;
+        this.coverThumbnailService = coverThumbnailService;
     }
 
     private String booksDir;
@@ -439,6 +442,24 @@ public class FileStorageService {
         } catch (MalformedURLException e) {
             throw new IOException("Malformed URL: " + imageUrl, e);
         }
+    }
+
+    /**
+     * Load an image to show at most {@code width} pixels wide: a lighter copy when the original is
+     * wider (made once and kept, see {@link CoverThumbnailService}), otherwise the original.
+     *
+     * @param imageUrl the relative URL path to the image (e.g., "/media/books/cover_123.webp")
+     * @param width the largest width the image is shown at, or {@code null} for the original
+     * @return the image file to serve as a Resource
+     * @throws IOException if the original cannot be found or read
+     */
+    public Resource loadImageAsResource(String imageUrl, Integer width) throws IOException {
+        Resource original = loadImageAsResource(imageUrl);
+        if (width == null) {
+            return original;
+        }
+        Path served = coverThumbnailService.smallVersionOf(original.getFile().toPath(), width);
+        return new UrlResource(served.toUri());
     }
 
     /**
