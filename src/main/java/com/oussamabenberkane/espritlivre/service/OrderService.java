@@ -31,8 +31,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -209,30 +212,7 @@ public class OrderService {
                 orderItem.setTotalPrice(itemDTO.getTotalPrice());
                 orderItem.setOrder(order);
 
-                // Handle individual book items
-                if (itemDTO.getItemType() == OrderItemType.BOOK && itemDTO.getBookId() != null) {
-                    Book book = bookRepository.findById(itemDTO.getBookId())
-                        .orElseThrow(() -> new BadRequestAlertException("Book not found", "orderItem", "booknotfound"));
-
-                    // Stock availability warning (non-blocking)
-                    if (book.getStockQuantity() == null || book.getStockQuantity() < itemDTO.getQuantity()) {
-                        LOG.warn("Order created with insufficient stock for book: {} (ID: {}). Available: {}, Requested: {}",
-                            book.getTitle(), book.getId(), book.getStockQuantity(), itemDTO.getQuantity());
-                    }
-
-                    orderItem.setBook(book);
-                }
-                // Handle book pack items
-                else if (itemDTO.getItemType() == OrderItemType.PACK && itemDTO.getBookPackId() != null) {
-                    BookPack bookPack = bookPackRepository.findById(itemDTO.getBookPackId())
-                        .orElseThrow(() -> new BadRequestAlertException("Book pack not found", "orderItem", "bookpacknotfound"));
-
-                    orderItem.setBookPack(bookPack);
-                    orderItem.setChosenBooks(chosenBookTitles(bookPack, itemDTO.getChosenBookIds()));
-                }
-                else {
-                    throw new BadRequestAlertException("Invalid order item: must specify either bookId (for BOOK type) or bookPackId (for PACK type)", "orderItem", "invaliditem");
-                }
+                attachProduct(orderItem, itemDTO);
 
                 orderItems.add(orderItem);
             }
@@ -293,6 +273,36 @@ public class OrderService {
         }
 
         return savedOrderDTO;
+    }
+
+    /**
+     * Attach to a new order item the book or the pack it is for.
+     */
+    private void attachProduct(OrderItem orderItem, OrderItemDTO itemDTO) {
+        // Handle individual book items
+        if (itemDTO.getItemType() == OrderItemType.BOOK && itemDTO.getBookId() != null) {
+            Book book = bookRepository.findById(itemDTO.getBookId())
+                .orElseThrow(() -> new BadRequestAlertException("Book not found", "orderItem", "booknotfound"));
+
+            // Stock availability warning (non-blocking)
+            if (book.getStockQuantity() == null || book.getStockQuantity() < itemDTO.getQuantity()) {
+                LOG.warn("Order created with insufficient stock for book: {} (ID: {}). Available: {}, Requested: {}",
+                    book.getTitle(), book.getId(), book.getStockQuantity(), itemDTO.getQuantity());
+            }
+
+            orderItem.setBook(book);
+        }
+        // Handle book pack items
+        else if (itemDTO.getItemType() == OrderItemType.PACK && itemDTO.getBookPackId() != null) {
+            BookPack bookPack = bookPackRepository.findById(itemDTO.getBookPackId())
+                .orElseThrow(() -> new BadRequestAlertException("Book pack not found", "orderItem", "bookpacknotfound"));
+
+            orderItem.setBookPack(bookPack);
+            orderItem.setChosenBooks(chosenBookTitles(bookPack, itemDTO.getChosenBookIds()));
+        }
+        else {
+            throw new BadRequestAlertException("Invalid order item: must specify either bookId (for BOOK type) or bookPackId (for PACK type)", "orderItem", "invaliditem");
+        }
     }
 
     /**
@@ -430,6 +440,74 @@ public class OrderService {
         OrderDTO dto = orderMapper.toDto(existingOrder);
         dto.setShippingProviderError(shippingError);
         return dto;
+    }
+
+    /**
+     * Replace the items of an order (Admin only) with the given list, then recompute the total (items + shipping cost).
+     * A line with an id keeps its book or pack and takes the new quantity, unit price and, for a pack "N books of your
+     * choice", the new pick if one is sent. A line without id is added. Items left out of the list are removed.
+     * Nothing else changes: not the status, not the stock, and not a parcel already created at the carrier.
+     * Refused once the order is delivered, because its stock has been counted with the current items.
+     *
+     * @param orderId the id of the order to update.
+     * @param lines every item the order must have from now on.
+     * @return the updated order as DTO.
+     */
+    public OrderDTO updateItems(Long orderId, List<OrderItemDTO> lines) {
+        LOG.debug("Request to update the items of Order: {}", orderId);
+
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new BadRequestAlertException("Order not found", "order", "ordernotfound"));
+        if (order.getStatus() == OrderStatus.DELIVERED) {
+            throw new BadRequestAlertException("The items of a delivered order cannot be changed", "order", "orderdelivered");
+        }
+        if (lines == null || lines.isEmpty()) {
+            throw new BadRequestAlertException("An order needs at least one item", "order", "noitems");
+        }
+
+        // Check every line and build the new items before changing anything on the order
+        Map<Long, OrderItem> leftOut = new HashMap<>();
+        order.getOrderItems().forEach(item -> leftOut.put(item.getId(), item));
+        Map<OrderItemDTO, OrderItem> itemByLine = new IdentityHashMap<>();
+        for (OrderItemDTO line : lines) {
+            if (line.getQuantity() == null || line.getQuantity() < 1 || line.getUnitPrice() == null || line.getUnitPrice().signum() < 0) {
+                throw new BadRequestAlertException("Invalid quantity or price", "orderItem", "invaliditem");
+            }
+            OrderItem item;
+            if (line.getId() != null) {
+                item = leftOut.remove(line.getId());
+                if (item == null) {
+                    throw new BadRequestAlertException("Item not found in this order", "orderItem", "itemnotfound");
+                }
+            } else {
+                item = new OrderItem();
+                item.setItemType(line.getItemType());
+                attachProduct(item, line);
+            }
+            itemByLine.put(line, item);
+        }
+
+        leftOut.values().forEach(order::removeOrderItem);
+        BigDecimal itemsTotal = BigDecimal.ZERO;
+        for (OrderItemDTO line : lines) {
+            OrderItem item = itemByLine.get(line);
+            BigDecimal lineTotal = line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity()));
+            item.setQuantity(line.getQuantity());
+            item.setUnitPrice(line.getUnitPrice());
+            item.setTotalPrice(lineTotal);
+            if (line.getId() == null) {
+                order.addOrderItem(item);
+            } else if (item.getBookPack() != null && line.getChosenBookIds() != null && !line.getChosenBookIds().isEmpty()) {
+                item.setChosenBooks(chosenBookTitles(item.getBookPack(), line.getChosenBookIds()));
+            }
+            itemsTotal = itemsTotal.add(lineTotal);
+        }
+
+        BigDecimal shippingCost = order.getShippingCost() != null ? order.getShippingCost() : BigDecimal.ZERO;
+        order.setTotalAmount(itemsTotal.add(shippingCost));
+        order.setUpdatedAt(ZonedDateTime.now());
+
+        return orderMapper.toDto(orderRepository.save(order));
     }
 
     /**

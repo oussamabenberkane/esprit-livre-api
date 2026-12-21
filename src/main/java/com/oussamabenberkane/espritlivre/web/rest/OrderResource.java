@@ -7,6 +7,7 @@ import com.oussamabenberkane.espritlivre.security.SecurityUtils;
 import com.oussamabenberkane.espritlivre.service.OrderService;
 import com.oussamabenberkane.espritlivre.service.ValidationService;
 import com.oussamabenberkane.espritlivre.service.dto.OrderDTO;
+import com.oussamabenberkane.espritlivre.service.dto.OrderItemDTO;
 import com.oussamabenberkane.espritlivre.service.dto.OrderPageResponse;
 import com.oussamabenberkane.espritlivre.web.rest.errors.BadRequestAlertException;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ import java.net.URISyntaxException;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -156,6 +158,26 @@ public class OrderResource {
         orderDTO = orderService.update(id, orderDTO);
         return ResponseEntity.ok()
             .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, orderDTO.getId().toString()))
+            .body(orderDTO);
+    }
+
+    /**
+     * {@code PUT  /orders/:id/items} : Replaces the items of an existing order.
+     * Admin-only endpoint. The order total is recomputed; a parcel already created at the carrier is not changed.
+     * Kept apart from {@link #updateOrder}, which receives the items as read from the order and ignores them.
+     *
+     * @param id the id of the order.
+     * @param items every item the order must have: with an id to keep or change one, without to add one.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated order,
+     * or with status {@code 400 (Bad Request)} if a line is not valid or the order is already delivered.
+     */
+    @PutMapping("/{id}/items")
+    @PreAuthorize("hasAuthority(\"" + AuthoritiesConstants.ADMIN + "\")")
+    public ResponseEntity<OrderDTO> updateOrderItems(@PathVariable("id") final Long id, @RequestBody List<OrderItemDTO> items) {
+        LOG.debug("REST request to update the items of Order: {}", id);
+        OrderDTO orderDTO = orderService.updateItems(id, items);
+        return ResponseEntity.ok()
+            .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, id.toString()))
             .body(orderDTO);
     }
 
